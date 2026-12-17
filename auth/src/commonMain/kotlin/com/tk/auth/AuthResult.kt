@@ -32,4 +32,7 @@ public sealed interface AuthError {
 
     /** Linking needs a signed-in user. */
     public data object NotSignedIn : AuthError
+
+    /** The device's secure storage can't be used right now. */
+    public data class StorageFailed(val cause: Throwable) : AuthError
 }
