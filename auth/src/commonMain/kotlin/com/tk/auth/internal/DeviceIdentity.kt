@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.withLock
 @OptIn(ExperimentalUuidApi::class)
 internal class DeviceIdentity(private val storage: SecureStorage) {
     private val mutex = Mutex()
+    private val cache = mutableMapOf<String, String>() // the device ID is read for every request
 
     suspend fun deviceId(): String = readOrCreate("device_id") { Uuid.random().toString() }
 
@@ -21,6 +22,8 @@ internal class DeviceIdentity(private val storage: SecureStorage) {
     }
 
     private suspend fun readOrCreate(key: String, create: () -> String): String = mutex.withLock {
-        storage.read(key) ?: create().also { storage.write(key, it) }
+        cache.getOrPut(key) {
+            storage.read(key) ?: create().also { storage.write(key, it) }
+        }
     }
 }
