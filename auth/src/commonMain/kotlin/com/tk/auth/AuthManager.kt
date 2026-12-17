@@ -3,6 +3,7 @@ package com.tk.auth
 import com.tk.auth.internal.AuthTokenRefresher
 import com.tk.auth.internal.DeviceIdentity
 import com.tk.auth.internal.LoginFlow
+import com.tk.auth.internal.LogoutFlow
 import com.tk.auth.internal.ProvidersCache
 import com.tk.auth.internal.RemoteAuthRepository
 import com.tk.auth.internal.SecureStorage
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 /** Signs the user in and keeps the session. Create one for the life of the app. */
 public class AuthManager internal constructor(
@@ -53,12 +55,14 @@ public class AuthManager internal constructor(
             enableLogging = config.enableLogging
             tokenStore = store
             tokenRefresher = AuthTokenRefresher(identity, config.clientInfo, now)
-            onSessionExpired = { events.tryEmit(SessionEvent.Expired) }
+            // During a logout, the app gets LoggedOut instead.
+            onSessionExpired = { if (!logoutFlow.isLoggingOut) events.tryEmit(SessionEvent.Expired) }
         },
     )
 
     private val repository = RemoteAuthRepository(apiClient)
     private val providers = ProvidersCache(repository, storage, config.clientInfo.platform)
+    private val sessionChanges = Mutex()
     private val loginFlow = LoginFlow(
         repository = repository,
         providers = providers,
@@ -67,6 +71,14 @@ public class AuthManager internal constructor(
         client = config.clientInfo,
         challengeExpired = config.challengeExpired,
         now = now,
+        mutex = sessionChanges,
+    )
+    private val logoutFlow = LogoutFlow(
+        repository = repository,
+        store = store,
+        identity = identity,
+        mutex = sessionChanges,
+        onLoggedOut = { events.tryEmit(SessionEvent.LoggedOut) },
     )
 
     public val authState: StateFlow<AuthState> = store.record
@@ -98,6 +110,15 @@ public class AuthManager internal constructor(
 
     /** Signs in and saves the session. A session that is already there is replaced. */
     public suspend fun login(method: LoginMethod): AuthResult<Account> = loginFlow.login(method)
+
+    /**
+     * Signs out on this device, even if the server can't be reached; a failure means only that the server
+     * may not know. Waits for running calls marked `finishBeforeLogout` first, up to 10 seconds.
+     */
+    public suspend fun logout(): AuthResult<Unit> = logoutFlow.logout()
+
+    /** Deletes the account on the server, then signs out. Nothing changes on this device if that fails. */
+    public suspend fun deleteAccount(): AuthResult<Unit> = logoutFlow.deleteAccount()
 
     /** Gets new tokens now, even if the current ones are still valid. */
     public suspend fun requestTokenRefresh(): ApiResult<Unit> = apiClient.refreshToken()

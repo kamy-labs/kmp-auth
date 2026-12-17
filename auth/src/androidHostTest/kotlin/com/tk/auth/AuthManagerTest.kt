@@ -143,6 +143,56 @@ class AuthManagerTest {
     }
 
     @Test
+    fun logoutSignsOut() = runBlocking {
+        val manager = manager()
+        respondToGuestLogin()
+        manager.login(LoginMethod.Guest)
+        repeat(3) { server.takeRequest() }
+        val event = async(start = CoroutineStart.UNDISPATCHED) { manager.sessionEvents.first() }
+        respond(204, "")
+
+        assertEquals(AuthResult.Success(Unit), manager.logout())
+
+        val request = server.takeRequest()
+        assertEquals("/auth/v1/logout", request.target)
+        assertEquals("Bearer access-1", request.headers["Authorization"])
+        assertEquals(SessionEvent.LoggedOut, withTimeout(5_000) { event.await() })
+        assertEquals(AuthState.SignedOut, manager.authState.value)
+        assertNull(manager.accessToken.value)
+    }
+
+    @Test
+    fun sessionEndedDuringALogoutIsReportedAsLoggedOut() = runBlocking {
+        val manager = manager()
+        respondToGuestLogin()
+        manager.login(LoginMethod.Guest)
+        val event = async(start = CoroutineStart.UNDISPATCHED) { manager.sessionEvents.first() }
+        respond(401, "") // the logout
+        respond(401, "") // the refresh
+
+        assertEquals(AuthResult.Failure(AuthError.Api(ApiError.SessionExpired)), manager.logout())
+
+        assertEquals(SessionEvent.LoggedOut, withTimeout(5_000) { event.await() }) // not Expired
+        assertEquals(AuthState.SignedOut, manager.authState.value)
+    }
+
+    @Test
+    fun deleteAccountSignsOut() = runBlocking {
+        val manager = manager()
+        respondToGuestLogin()
+        manager.login(LoginMethod.Guest)
+        repeat(3) { server.takeRequest() }
+        respond(204, "")
+
+        assertEquals(AuthResult.Success(Unit), manager.deleteAccount())
+
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/auth/v1/account", request.target)
+        assertEquals(AuthState.SignedOut, manager.authState.value)
+    }
+
+    @Test
     fun lockedStorageKeepsLoadingUntilItOpens() = runBlocking {
         storage.readError = IllegalStateException("locked")
         val manager = manager()

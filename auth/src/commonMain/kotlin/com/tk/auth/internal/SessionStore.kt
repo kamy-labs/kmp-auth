@@ -65,6 +65,11 @@ internal class SessionStore(private val storage: SecureStorage) : TokenStore {
         save(SessionRecord(current().generation + 1, session))
     }
 
+    /** After a logout or account deletion. The generation goes up, so a late refresh can't bring the session back. */
+    suspend fun endSession(): Unit = mutex.withLock {
+        save(SessionRecord(current().generation + 1, null))
+    }
+
     private suspend fun current(): SessionRecord =
         _record.value ?: parse(storage.read(KEY)).also { _record.value = it }
 

@@ -23,11 +23,12 @@ internal class LoginFlow(
     /** The server's errors for an expired challenge. */
     private val challengeExpired: Set<ErrorMatch>,
     private val now: () -> Long,
+    /** Shared with [LogoutFlow], so that a login and a logout never overlap. */
+    private val mutex: Mutex = Mutex(),
 ) {
-    private val mutex = Mutex()
     private val guest = GuestStrategy(identity)
 
-    /** Logins run one after another. */
+    /** Logins and logouts run one after another. */
     suspend fun login(method: LoginMethod): AuthResult<Account> = mutex.withLock {
         try {
             store.load() // a storage problem must show up before the server creates a session

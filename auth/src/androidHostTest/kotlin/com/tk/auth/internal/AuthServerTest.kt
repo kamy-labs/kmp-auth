@@ -149,6 +149,69 @@ class AuthServerTest {
         assertEquals(0, sessionsExpired)
     }
 
+    @Test
+    fun logoutSendsBothTokens() = runBlocking {
+        startSession(expiresAtEpochMs = Long.MAX_VALUE)
+        respond(204, "")
+
+        val result = repository.afterPendingCalls { it.logout(LogoutRequest("refresh-1")) }
+
+        assertEquals(ApiResult.Success(Unit, 204), result)
+        val request = server.takeRequest()
+        assertEquals("POST /auth/v1/logout", request.line)
+        assertEquals("Bearer access-1", request.headers["Authorization"])
+        assertJson("""{"refreshToken":"refresh-1"}""", request)
+    }
+
+    @Test
+    fun logoutIsTriedTwice() = runBlocking {
+        startSession(expiresAtEpochMs = Long.MAX_VALUE)
+        respond(503, "")
+        respond(204, "")
+
+        val result = repository.afterPendingCalls { it.logout(LogoutRequest("refresh-1")) }
+
+        assertEquals(ApiResult.Success(Unit, 204), result)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun deleteAccountSendsTheAccessToken() = runBlocking {
+        startSession(expiresAtEpochMs = Long.MAX_VALUE)
+        respond(204, "")
+
+        val result = repository.afterPendingCalls { it.deleteAccount() }
+
+        assertEquals(ApiResult.Success(Unit, 204), result)
+        val request = server.takeRequest()
+        assertEquals("DELETE /auth/v1/account", request.line)
+        assertEquals("Bearer access-1", request.headers["Authorization"])
+    }
+
+    @Test
+    fun deleteAccountIsNotRetried() = runBlocking {
+        startSession(expiresAtEpochMs = Long.MAX_VALUE)
+        respond(503, "")
+
+        val result = repository.afterPendingCalls { it.deleteAccount() }
+
+        assertEquals(503, assertIs<ApiError.Http>(assertIs<ApiResult.Failure>(result).error).status)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun appCallsAreRefusedDuringALogout() = runBlocking {
+        startSession(expiresAtEpochMs = Long.MAX_VALUE)
+        respond(204, "")
+
+        repository.afterPendingCalls { server ->
+            assertEquals(ApiResult.Failure(ApiError.SessionChanging), apiClient.get<Unit>("/orders"))
+            server.logout(LogoutRequest("refresh-1"))
+        }
+
+        assertEquals(1, server.requestCount) // only the logout
+    }
+
     private suspend fun startSession(expiresAtEpochMs: Long) =
         store.startSession(Session("access-1", "refresh-1", expiresAtEpochMs, ACCOUNT))
 
