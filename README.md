@@ -107,6 +107,9 @@ fun MainViewController(): UIViewController {
 }
 ```
 
+The server may accept only versions with three parts. With `1.0` instead of `1.0.0`, the login can fail with
+`AUTH_VALIDATION_FAILED`.
+
 `AuthModule.create` returns the same manager when it is called again with the same `baseUrl`, and ignores the new config.
 
 ## Use it
@@ -206,11 +209,12 @@ Only `baseUrl` and `clientInfo` are required.
 | In `authConfig { }` | Default | |
 |---|---|---|
 | `baseUrl` | | Required |
-| `clientInfo` | | Required. The platform (`android` or `ios`) and app version |
+| `clientInfo` | | Required. The platform (`android` or `ios`) and app version, such as `1.0.0` |
 | `deviceIdHeaderName` | `X-Device-Id` | Sent with every call. Null leaves it out |
 | `challengeExpired` | none | The server's errors for an expired login challenge. A guest login is then tried once more |
 | `authErrorRules` | every 401 | Which errors mean the token or session has expired |
-| `defaultHeaders`, `headerProviders`, `retryPolicy`, `retryRules`, `requestTimeoutMs`, `enableLogging` | | The same as in [kmp-network](https://github.com/kamy-labs/kmp-network#settings) |
+| `enableLogging` | `false` | Prints every call, for debug builds. See [how to read the log](https://github.com/kamy-labs/kmp-network#network-log) |
+| `defaultHeaders`, `headerProviders`, `retryPolicy`, `retryRules`, `requestTimeoutMs` | | The same as in [kmp-network](https://github.com/kamy-labs/kmp-network#settings) |
 
 Keep API keys out of Git. The [sample app](https://github.com/kamy-labs/kmp-network-sample) reads its key from
 `local.properties`.
