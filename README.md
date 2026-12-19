@@ -233,7 +233,12 @@ The other `AuthError` values are for login methods that aren't available yet.
 ## Android backup
 
 The saved values are encrypted with a key that never leaves the device, so a backup of them is useless on another
-device. If your app allows backups, leave the file out. Its name comes from your `baseUrl`, in lower case, with `_` in place
+device. If your app allows backups, leave it out.
+
+If your app has no other DataStore files, or doesn't need them in a backup, exclude the whole folder with
+`path="datastore"`. Do this too if your server's address must stay private, because the file name contains it.
+
+To exclude only this file, use its name. It comes from your `baseUrl`, in lower case, with `_` in place
 of each run of other characters. For `https://api.example.com`:
 
 `res/xml/data_extraction_rules.xml` (Android 12 and later):
