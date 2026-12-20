@@ -5,6 +5,7 @@ import com.tk.network.ErrorMatch
 import com.tk.network.RetryPolicy
 import com.tk.network.ScopedHeaderProvider
 import com.tk.network.ScopedRetryPolicy
+import kotlin.time.Duration
 
 /** Everything the auth module needs from the app. Create it with [authConfig]. */
 public class AuthConfig internal constructor(
@@ -18,6 +19,7 @@ public class AuthConfig internal constructor(
     public val requestTimeoutMs: Long,
     public val authErrorRules: AuthErrorRules,
     public val challengeExpired: Set<ErrorMatch>,
+    public val providersCacheTtl: Duration,
     public val enableLogging: Boolean,
 )
 
@@ -42,12 +44,18 @@ public class AuthConfigBuilder internal constructor() {
     public var authErrorRules: AuthErrorRules = AuthErrorRules()
     /** The server's errors for an expired sign-in challenge. A guest login then starts again once. */
     public var challengeExpired: Set<ErrorMatch> = emptySet()
+    /**
+     * How long the allowed ways to sign in are reused, also after an app restart, before the server is asked again.
+     * Zero, the default, caches nothing. No other response is ever cached.
+     */
+    public var providersCacheTtl: Duration = Duration.ZERO
     /** Logs URLs and headers, never bodies. Turn on in debug builds only. */
     public var enableLogging: Boolean = false
 
     internal fun build(): AuthConfig {
         val clientInfo = requireNotNull(clientInfo) { "authConfig: clientInfo is required" }
         require(deviceIdHeaderName?.isNotBlank() ?: true) { "authConfig: deviceIdHeaderName can't be blank" }
+        require(!providersCacheTtl.isNegative()) { "authConfig: providersCacheTtl can't be negative" }
         return AuthConfig(
             baseUrl,
             clientInfo,
@@ -59,6 +67,7 @@ public class AuthConfigBuilder internal constructor() {
             requestTimeoutMs,
             authErrorRules,
             challengeExpired.toSet(),
+            providersCacheTtl,
             enableLogging,
         )
     }

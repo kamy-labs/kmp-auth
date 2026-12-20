@@ -197,7 +197,7 @@ Events aren't repeated for late collectors, so use `authState` to choose the scr
 
 | | |
 |---|---|
-| `getProviders()` | The ways to sign in that the server allows |
+| `getProviders()` | The ways to sign in that the server allows. Cached only if `providersCacheTtl` is set |
 | `deviceId()` | The ID of this installation |
 | `accessToken` | For the rare API that can't use `apiClient`. Null when signed out |
 | `requestTokenRefresh()` | Gets new tokens now |
@@ -213,6 +213,7 @@ Only `baseUrl` and `clientInfo` are required.
 | `deviceIdHeaderName` | `X-Device-Id` | Sent with every call. Null leaves it out |
 | `challengeExpired` | none | The server's errors for an expired login challenge. A guest login is then tried once more |
 | `authErrorRules` | every 401 | Which errors mean the token or session has expired |
+| `providersCacheTtl` | zero: no caching | How long the allowed ways to sign in are reused, also after a restart. Empty and failed responses are never cached. If the server can't be reached, the last saved list is used, even an expired one |
 | `enableLogging` | `false` | Prints every call, for debug builds. See [how to read the log](https://github.com/kamy-labs/kmp-network#network-log) |
 | `defaultHeaders`, `headerProviders`, `retryPolicy`, `retryRules`, `requestTimeoutMs` | | The same as in [kmp-network](https://github.com/kamy-labs/kmp-network#settings) |
 

@@ -9,6 +9,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,20 @@ class AuthManagerTest {
         assertEquals("access-1", manager.accessToken.value)
         val paths = List(3) { server.takeRequest().target }
         assertEquals(listOf("/auth/v1/providers?platform=android", "/auth/v1/challenge", "/auth/v1/login"), paths)
+    }
+
+    @Test
+    fun providersAreCachedOnlyWhenAsked() = runBlocking {
+        val providers = """{"providers":[{"provider":"guest","credentialType":"device_secret"}]}"""
+        repeat(3) { respond(200, providers) }
+
+        val uncached = manager()
+        repeat(2) { uncached.getProviders() }
+        assertEquals(2, server.requestCount)
+
+        val cached = manager { providersCacheTtl = 90.minutes }
+        repeat(2) { cached.getProviders() }
+        assertEquals(3, server.requestCount)
     }
 
     @Test

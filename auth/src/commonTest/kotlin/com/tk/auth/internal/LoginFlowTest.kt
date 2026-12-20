@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -26,7 +27,7 @@ class LoginFlowTest {
     private val account = Account("a1", linkedProviders = listOf("guest"))
     private val flow = LoginFlow(
         repository = repository,
-        providers = ProvidersCache(repository, storage, platform = "android"),
+        providers = ProvidersCache(repository, storage, platform = "android", ttl = 90.minutes, now = { 1_000 }),
         identity = identity,
         store = store,
         client = ClientInfo("android", "1.0.0"),

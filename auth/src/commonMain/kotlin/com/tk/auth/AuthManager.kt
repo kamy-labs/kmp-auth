@@ -61,7 +61,13 @@ public class AuthManager internal constructor(
     )
 
     private val repository = RemoteAuthRepository(apiClient)
-    private val providers = ProvidersCache(repository, storage, config.clientInfo.platform)
+    private val providers = ProvidersCache(
+        repository = repository,
+        storage = storage,
+        platform = config.clientInfo.platform,
+        ttl = config.providersCacheTtl,
+        now = now,
+    )
     private val sessionChanges = Mutex()
     private val loginFlow = LoginFlow(
         repository = repository,
@@ -105,7 +111,7 @@ public class AuthManager internal constructor(
     /** Created on first use and kept until the app is uninstalled. */
     public suspend fun deviceId(): String = identity.deviceId()
 
-    /** The ways to sign in that the server allows on this platform. */
+    /** The ways to sign in that the server allows on this platform. Cached for [AuthConfig.providersCacheTtl]. */
     public suspend fun getProviders(): ApiResult<List<Provider>> = providers.get()
 
     /** Signs in and saves the session. A session that is already there is replaced. */

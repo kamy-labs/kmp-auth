@@ -3,6 +3,8 @@ package com.tk.auth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 class AuthConfigTest {
     @Test
@@ -23,5 +25,22 @@ class AuthConfigTest {
         }
 
         assertEquals(null, config.deviceIdHeaderName)
+    }
+
+    @Test
+    fun providersAreNotCachedByDefault() {
+        val config = authConfig { clientInfo = ClientInfo("android", "1.0.0") }
+
+        assertEquals(Duration.ZERO, config.providersCacheTtl)
+    }
+
+    @Test
+    fun providersCacheTtlCantBeNegative() {
+        assertFailsWith<IllegalArgumentException> {
+            authConfig {
+                clientInfo = ClientInfo("android", "1.0.0")
+                providersCacheTtl = (-1).minutes
+            }
+        }
     }
 }

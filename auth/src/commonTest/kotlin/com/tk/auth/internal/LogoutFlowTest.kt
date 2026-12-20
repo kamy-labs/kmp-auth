@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -31,7 +32,7 @@ class LogoutFlowTest {
 
     private val loginFlow = LoginFlow(
         repository = repository,
-        providers = ProvidersCache(repository, storage, platform = "android"),
+        providers = ProvidersCache(repository, storage, platform = "android", ttl = Duration.ZERO, now = { 1_000 }),
         identity = identity,
         store = store,
         client = ClientInfo("android", "1.0.0"),
